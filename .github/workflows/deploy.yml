@@ -1,0 +1,61 @@
+name: Deploy Scraper to Lambda
+
+# Run this workflow on a push to the 'main' (or 'master') branch
+on:
+  push:
+    branches:
+      - main # Change this to 'master' if that's your default branch
+
+# These permissions are required for OIDC to work
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        # 1. Downloads your repository's code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        # 2. Installs Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22' # Use the same version as your Lambda runtime
+
+      - name: Install dependencies
+        # 3. Installs all (dev & prod) dependencies for building
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build project
+        # 4. Runs your "build" script from package.json
+        run: npm run build
+
+      - name: Prune dev dependencies
+        # 5. Removes dev dependencies (like typescript) to keep package small
+        run: npm prune --production
+
+      - name: Create .zip file
+        # 6. Zips the required files for Lambda
+        run: zip -r scraper.zip dist node_modules package.json
+
+      - name: Configure AWS Credentials
+        # 7. Uses your GitHub Secret (the role) to log into AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # Tell it to use the role, not keys
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Deploy to Lambda
+        # 8. Uploads the .zip file to your Lambda function
+        run: |
+          aws lambda update-function-code \
+          --function-name ufc-scraper-service \
+          --zip-file fileb://scraper.zip
