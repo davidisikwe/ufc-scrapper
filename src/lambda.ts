@@ -15,28 +15,39 @@ export const handler = async (event, context) => {
     const scrapperService = app.get(ScrapperService);
 
     // 3. Run your scrape jobs
-    console.log('Scraping completed events...');
-    const completedEvents = await scrapperService.scrapeAllCompletedUfcEvents();
+    // console.log('Scraping completed events...');
+    // const completedEvents = await scrapperService.scrapeAllCompletedUfcEvents();
 
     console.log('Scraping upcoming events...');
     const upcomingEvents = await scrapperService.scrapeAllUpcomingUfcEvents();
 
     // 4. Send data to your Business Logic API
     // We send them as two separate payloads
-    if (completedEvents.length > 0) {
-      await scrapperService.sendDataToApi({
-        type: 'completed_events',
-        data: completedEvents,
-      });
-    } else {
-      console.log('No completed events to send.');
-    }
+    // if (completedEvents.length > 0) {
+    //   await scrapperService.sendDataToApi({
+    //     type: 'completed_events',
+    //     data: completedEvents,
+    //   });
+    // } else {
+    //   console.log('No completed events to send.');
+    // }
 
     if (upcomingEvents.length > 0) {
-      await scrapperService.sendDataToApi({
+      // Log data shape before sending
+      console.log('📊 Data Shape - Upcoming Events:');
+      console.log('Total events:', upcomingEvents.length);
+      console.log(
+        'First event structure:',
+        JSON.stringify(upcomingEvents[0], null, 2),
+      );
+
+      const payload = {
         type: 'upcoming_events',
         data: upcomingEvents,
-      });
+      };
+      console.log('📦 Payload structure:', JSON.stringify(payload, null, 2));
+
+      await scrapperService.sendDataToApi(payload);
     } else {
       console.log('No upcoming events to send.');
     }
@@ -46,7 +57,7 @@ export const handler = async (event, context) => {
       statusCode: 200,
       body: JSON.stringify({
         message: 'Scrape successful',
-        completed: completedEvents.length,
+        // completed: completedEvents.length,
         upcoming: upcomingEvents.length,
       }),
     };
