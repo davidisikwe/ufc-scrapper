@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { HttpService } from '@nestjs/axios';
-import axios from 'axios';
 import * as cheerio from 'cheerio';
 
 @Injectable()

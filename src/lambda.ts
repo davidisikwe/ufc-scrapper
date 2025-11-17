@@ -21,29 +21,73 @@ export const handler = async (event, context) => {
     console.log('Scraping upcoming events...');
     const upcomingEvents = await scrapperService.scrapeAllUpcomingUfcEvents();
 
-    // 4. Send data to your Business Logic API
-    // We send them as two separate payloads
-    // if (completedEvents.length > 0) {
-    //   await scrapperService.sendDataToApi({
-    //     type: 'completed_events',
-    //     data: completedEvents,
-    //   });
-    // } else {
-    //   console.log('No completed events to send.');
-    // }
+    // 4. Scrape event details for each upcoming event
+    const eventsWithDetails: Array<{
+      name: string;
+      date: string;
+      location: string;
+      eventUrl: string;
+      fights: any[];
+    }> = [];
 
     if (upcomingEvents.length > 0) {
-      // Log data shape before sending
-      console.log('📊 Data Shape - Upcoming Events:');
-      console.log('Total events:', upcomingEvents.length);
       console.log(
-        'First event structure:',
-        JSON.stringify(upcomingEvents[0], null, 2),
+        `Scraping details for ${upcomingEvents.length} upcoming events...`,
       );
+
+      for (let i = 0; i < upcomingEvents.length; i++) {
+        const event = upcomingEvents[i];
+        console.log(
+          `[${i + 1}/${upcomingEvents.length}] Scraping details for: ${event.name}`,
+        );
+
+        try {
+          const eventDetails = await scrapperService.scrapeEventDetails(
+            event.eventUrl,
+          );
+
+          // Merge event basic info with detailed fight information
+          eventsWithDetails.push({
+            name: event.name,
+            date: event.date,
+            location: event.location,
+            eventUrl: event.eventUrl,
+            fights: eventDetails.fights, // Add fight details
+          });
+
+          console.log(
+            `✅ Scraped ${eventDetails.fights.length} fights for ${event.name}`,
+          );
+        } catch (error) {
+          console.error(
+            `❌ Failed to scrape details for ${event.name}:`,
+            error.message,
+          );
+          // Still include the event without fight details
+          eventsWithDetails.push({
+            name: event.name,
+            date: event.date,
+            location: event.location,
+            eventUrl: event.eventUrl,
+            fights: [], // Empty fights array if scraping failed
+          });
+        }
+      }
+
+      // 5. Send data to your Business Logic API
+      // Log data shape before sending
+      console.log('📊 Data Shape - Upcoming Events with Details:');
+      console.log('Total events:', eventsWithDetails.length);
+      if (eventsWithDetails.length > 0) {
+        console.log(
+          'First event structure:',
+          JSON.stringify(eventsWithDetails[0], null, 2),
+        );
+      }
 
       const payload = {
         type: 'upcoming_events',
-        data: upcomingEvents,
+        data: eventsWithDetails,
       };
       console.log('📦 Payload structure:', JSON.stringify(payload, null, 2));
 
@@ -58,7 +102,10 @@ export const handler = async (event, context) => {
       body: JSON.stringify({
         message: 'Scrape successful',
         // completed: completedEvents.length,
-        upcoming: upcomingEvents.length,
+        upcoming: eventsWithDetails.length,
+        eventsWithFightDetails: eventsWithDetails.filter(
+          (e) => e.fights.length > 0,
+        ).length,
       }),
     };
   } catch (error) {
